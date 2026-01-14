@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Stickman Ultimate</title>
+<style>
+body{margin:0;background:#111;color:white;font-family:Arial;text-align:center}
+canvas{background:#222;display:block;margin:auto}
+button{margin:6px;padding:10px;font-size:16px}
+#menu,#skills{padding:10px}
+</style>
+</head>
+
+<body>
+
+<div id="menu">
+  <h1>STICKMAN ULTIMATE</h1>
+  <button onclick="start()">▶ Play</button>
+  <button onclick="openSkills()">🌳 Skill Tree</button>
+</div>
+
+<canvas id="game" width="900" height="450" style="display:none"></canvas>
+
+<script>
+const c=document.getElementById("game"),x=c.getContext("2d"),k={}
+document.addEventListener("keydown",e=>k[e.key]=1)
+document.addEventListener("keyup",e=>k[e.key]=0)
+
+let gravity=.7,wave=1,combo=0,ct=0
+let skills=JSON.parse(localStorage.getItem("skills"))||{d:0,h:0,s:0,p:0}
+
+const weapons={1:{r:25,d:4},2:{r:45,d:8},3:{r:65,d:12}}
+const p={x:450,y:300,v:0,g:1,h:100+skills.h*20,f:1,w:1}
+let enemies=[],boss=null
+
+function start(){
+  document.getElementById("menu").style.display="none"
+  c.style.display="block"
+  spawnEnemy()
+  loop()
+}
+
+function openSkills(){
+  let s=prompt(`Skill Points: ${skills.p}
+1 Damage (${skills.d})
+2 Health (${skills.h})
+3 Speed (${skills.s})`)
+  if(skills.p>0){
+    if(s==1)skills.d++
+    if(s==2)skills.h++
+    if(s==3)skills.s++
+    skills.p--
+    localStorage.setItem("skills",JSON.stringify(skills))
+  }
+}
+
+function spawnEnemy(){
+  enemies.push({x:Math.random()<.5?0:900,y:300,h:40+wave*5,d:0,vx:0,vy:0})
+}
+function spawnBoss(){boss={x:900,y:300,h:500,vx:-1}}
+
+function attack(){
+  let w=weapons[p.w]
+  enemies.forEach(e=>{
+    if(!e.d&&Math.abs(e.x-p.x)<w.r){
+      e.h-=w.d+skills.d+combo
+      e.vx=p.f*6;e.vy=-6
+      if(e.h<=0){e.d=1;combo++;ct=60}
+    }
+  })
+  if(boss&&Math.abs(boss.x-p.x)<80){
+    boss.h-=w.d*2+skills.d
+    combo++
+  }
+}
+
+function update(){
+  let sp=4+skills.s
+  if(k.ArrowLeft||k.a){p.x-=sp;p.f=-1}
+  if(k.ArrowRight||k.d){p.x+=sp;p.f=1}
+  if((k.ArrowUp||k.w)&&p.g){p.v=-14;p.g=0}
+  if(k[" "])attack()
+  if(k["1"])p.w=1;if(k["2"])p.w=2;if(k["3"])p.w=3
+
+  p.v+=gravity;p.y+=p.v
+  if(p.y>=300){p.y=300;p.v=0;p.g=1}
+
+  if(ct>0)ct--;else combo=0
+
+  enemies.forEach(e=>{
+    if(e.d){e.vy+=gravity;e.x+=e.vx;e.y+=e.vy}
+    else{e.x+=e.x<p.x?1.2:-1.2;if(Math.abs(e.x-p.x)<15)p.h-=.2}
+  })
+  enemies=enemies.filter(e=>e.y<500)
+
+  if(boss){
+    boss.x+=boss.vx
+    if(Math.abs(boss.x-p.x)<60)p.h-=.5
+    if(boss.h<=0){boss=null;skills.p++;localStorage.setItem("skills",JSON.stringify(skills))}
+  }
+
+  if(enemies.length==0&&!boss){
+    wave++
+    wave%5==0?spawnBoss():[...Array(wave)].forEach(spawnEnemy)
+  }
+}
+
+function stick(x1,y1,c1){
+  x.strokeStyle=c1
+  x.beginPath()
+  x.arc(x1,y1-20,6,0,6.28)
+  x.moveTo(x1,y1-14);x.lineTo(x1,y1+15)
+  x.moveTo(x1-8,y1);x.lineTo(x1+8,y1)
+  x.moveTo(x1,y1+15);x.lineTo(x1-6,y1+30)
+  x.moveTo(x1,y1+15);x.lineTo(x1+6,y1+30)
+  x.stroke()
+}
+
+function draw(){
+  x.clearRect(0,0,900,450)
+  stick(p.x,p.y,"white")
+  enemies.forEach(e=>stick(e.x,e.y,"gray"))
+  if(boss){stick(boss.x,boss.y,"red");x.fillText("BOSS HP:"+boss.h,400,20)}
+  x.fillText(`HP:${Math.floor(p.h)} Wave:${wave} Combo:${combo}`,10,20)
+}
+
+function loop(){
+  if(p.h>0){update();draw();requestAnimationFrame(loop)}
+  else x.fillText("GAME OVER",420,220)
+}
+</script>
+</body>
+</html>
